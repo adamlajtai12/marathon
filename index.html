@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Miltiades: Ten Days to Marathon — Risk & Reward (v4)</title>
+<style>
+  :root{
+    --bg:#0e0f14; --panel:#161821; --accent:#caa05a; --accent2:#6ea2ff;
+    --text:#eceff4; --muted:#a7adba; --danger:#ff6b6b; --ok:#6bff95; --warn:#ffd26e; --orange:#ffb366; --yellow:#ffe27a; --green:#7CFC7C;
+  }
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,"Helvetica Neue",Arial,"Noto Sans","Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol"; line-height:1.55;}
+  .wrap{max-width:1000px; margin:2rem auto; padding:0 1rem;}
+  header{display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1rem;}
+  h1{font-size:clamp(1.4rem,3vw,2rem); margin:0;}
+  .subtitle{color:var(--muted); font-size:0.95rem;}
+  .panel{background:var(--panel); border:1px solid #22262f; border-radius:12px; padding:1rem;}
+  .grid{display:grid; grid-template-columns:1fr; gap:1rem;}
+  @media(min-width:900px){ .grid{grid-template-columns:2fr 1fr;} }
+  .stats{display:grid; gap:0.8rem;}
+  .bar{background:#0b0c11; border:1px solid #283143; border-radius:10px; overflow:hidden; position:relative;}
+  .bar > div{height:12px; background:linear-gradient(90deg, var(--accent), var(--accent2)); width:50%; transition:width .25s ease;}
+  .bar-label{display:flex; justify-content:space-between; font-size:0.95rem; margin-bottom:0.3rem; color:var(--muted);}
+  .prompt{font-size:1.1rem; margin:0.25rem 0 0.4rem;}
+  .choices{display:grid; gap:0.6rem; margin-top:0.9rem;}
+  button.choice{
+    text-align:left; background:#1e2330; color:var(--text); border:1px solid #2a3141;
+    padding:0.95rem; border-radius:10px; cursor:pointer; transition:transform .02s ease, border-color .2s ease, background .2s ease; position:relative;
+  }
+  button.choice:hover{ border-color:var(--accent); background:#21283a; }
+  button.choice:active{ transform:scale(0.997); }
+  button.choice[disabled]{opacity:0.55; cursor:not-allowed; filter:grayscale(0.3);}
+  .note{color:var(--muted); font-size:0.95rem; margin-top:0.35rem;}
+  .riskrow{display:flex; align-items:center; gap:0.5rem; margin-top:0.5rem;}
+  .probbar{flex:1; height:10px; background:#0b0c11; border:1px solid #283143; border-radius:999px; overflow:hidden;}
+  .probfill{height:100%; width:50%;}
+  .riskpill{font-size:0.8rem; padding:0.15rem 0.55rem; border-radius:999px; border:1px solid #2a3141; background:#141a25; color:var(--muted);}
+  .risk-Reckless .probfill{background:var(--danger);} .risk-Bold .probfill{background:var(--orange);} .risk-Balanced .probfill{background:var(--yellow);} .risk-Conservative .probfill{background:var(--green);}
+  .riskpill.Reckless{color:#fff; background:rgba(255,107,107,.15); border-color:#5c2626;}
+  .riskpill.Bold{color:#fff; background:rgba(255,179,102,.15); border-color:#5c3e1f;}
+  .riskpill.Balanced{color:#111; background:rgba(255,226,122,.85); border-color:#7a6b20;}
+  .riskpill.Conservative{color:#0b2; background:rgba(124,252,124,.2); border-color:#245c24;}
+  .log{max-height:420px; overflow:auto; display:flex; flex-direction:column; gap:0.6rem; padding-right:0.25rem;}
+  .entry{background:#121520; border:1px solid #21283a; border-radius:10px; padding:0.7rem 0.8rem; font-size:0.98rem;}
+  .delta{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; color:var(--muted);}
+  .footer{display:flex; gap:0.5rem; align-items:center; justify-content:space-between; margin-top:0.9rem; flex-wrap:wrap;}
+  .pill{background:#10131c; color:var(--muted); padding:0.35rem 0.7rem; border-radius:999px; border:1px solid #22283a; font-size:0.9rem;}
+  .endings{font-size:1.05rem;}
+  .ending-title{font-size:1.25rem; font-weight:700; margin-bottom:0.25rem;}
+  .ending-good{color:var(--ok);} .ending-bad{color:var(--danger);}
+  .controls{display:flex; gap:0.5rem; flex-wrap:wrap;}
+  .btn{ background:#242a38; color:var(--text); border:1px solid #2f374a; border-radius:10px; padding:0.6rem 0.9rem; cursor:pointer; }
+  .btn:hover{ border-color:var(--accent); }
+  a.small{color:var(--muted); text-decoration:underline;}
+
+  /* Advisor popup */
+  .advisor{
+    position:fixed; left:50%; top:18px; transform:translateX(-50%);
+    background:#121826; border:1px solid #2a3141; color:var(--text);
+    border-radius:12px; padding:0.9rem 1.1rem; box-shadow:0 10px 30px rgba(0,0,0,.4);
+    max-width:820px; width:min(92vw, 820px); display:none; z-index:1000;
+  }
+  .advisor.show{ display:block; animation:slideDown .25s ease; }
+  .advisor .title{font-weight:700; margin-bottom:0.25rem;}
+  .advisor .msg{color:#d7deee;}
+  .advisor .close{float:right; cursor:pointer; opacity:0.8;}
+  @keyframes slideDown{ from { transform:translate(-50%, -10px); opacity:0; } to { transform:translate(-50%, 0); opacity:1; } }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Miltiades: Ten Days to Marathon</h1>
+        <div class="subtitle">v4 — Risk matters: momentum, enemy pressure, and a penalty for too much caution.</div>
+      </div>
+      <div class="pill">Rounds: <span id="round">1</span> / 10</div>
+    </header>
+
+    <div class="grid">
+      <section class="panel">
+        <div class="prompt" id="prompt">Loading…</div>
+        <div class="choices" id="choices"></div>
+        <div class="footer">
+          <div class="pill">Risk colors: <span class="riskpill Conservative">Conservative</span> · <span class="riskpill Balanced">Balanced</span> · <span class="riskpill Bold">Bold</span> · <span class="riskpill Reckless">Reckless</span></div>
+          <div class="controls">
+            <button class="btn" id="undoBtn" title="Undo last choice (once per game)">↶ Undo</button>
+            <button class="btn" id="restartBtn">↻ Restart</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <div class="stats">
+          <div>
+            <div class="bar-label"><span>Army Strength</span><span><span id="armyVal">50</span>/100</span></div>
+            <div class="bar"><div id="armyBar"></div></div>
+          </div>
+          <div>
+            <div class="bar-label"><span>Persian Army Strength</span><span><span id="persianVal">50</span>/100</span></div>
+            <div class="bar"><div id="persianBar"></div></div>
+          </div>
+          <div>
+            <div class="bar-label"><span>Treasury</span><span><span id="treasuryVal">40</span>/100</span></div>
+            <div class="bar"><div id="treasuryBar"></div></div>
+          </div>
+          <div>
+            <div class="bar-label"><span>Public Support</span><span><span id="supportVal">50</span>/100</span></div>
+            <div class="bar"><div id="supportBar"></div></div>
+          </div>
+        </div>
+        <hr style="border:none; border-top:1px solid #232a3a; margin:0.9rem 0;">
+        <div class="log" id="log" aria-live="polite"></div>
+      </aside>
+    </div>
+
+    <section class="panel" id="endingPanel" style="display:none; margin-top:1rem;">
+      <div class="endings" id="endingContent"></div>
+      <div class="controls" style="margin-top:0.75rem;">
+        <button class="btn" id="playAgainBtn">Play again</button>
+        <a class="small" href="#" id="showLogLink">Show decision log</a>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-top:1rem;">
+      <details>
+        <summary>Teacher notes (what changed in v4)</summary>
+        <ul>
+          <li><strong>Momentum (hidden):</strong> Bold/Reckless raise it; Conservative lowers it. Momentum offsets Persian pressure and boosts final odds.</li>
+          <li><strong>Persian pressure:</strong> +2 Persian strength <em>every round</em> baseline. High momentum can reduce this creep.</li>
+          <li><strong>Caution streak penalty:</strong> Picking Conservative several times in a row slowly saps Support and lets Persians seize the initiative.</li>
+          <li><strong>Ending balance:</strong> Final outcome now weighs Army − Persian + Momentum + a little luck. Playing safe every time tends to end in stalemate or worse.</li>
+        </ul>
+      </details>
+    </section>
+  </div>
+
+  <div class="advisor" id="advisor">
+    <span class="close" id="advisorClose">✕</span>
+    <div class="title">Advisor</div>
+    <div class="msg" id="advisorMsg">…</div>
+  </div>
+
+<script>
+(function(){
+  // ---------- Core State ----------
+  const INITIAL = { army:50, persian:50, treasury:40, support:50, round:1, maxRounds:10 };
+  const EARLY_ATTACK_THRESHOLD = 80;
+  let state, deck, history, undoUsed;
+  // Hidden meta
+  let momentum = 0;      // -20..+40 typical
+  let consStreak = 0;    // consecutive Conservative picks
+
+  // ---------- Utility ----------
+  const clamp = (v, lo=0, hi=100)=> Math.max(lo, Math.min(hi, v));
+  const randi = (n)=> Math.floor(Math.random()*n);
+  const shuffle = (arr)=> arr.map(v=>[Math.random(),v]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  const pct = (p)=> Math.round(p*100);
+
+  // ---------- Events (effects may include pArmy to change Persian strength) ----------
+  // Each option: { text, note, prob, risk, cost:"low|med|high", success:{army,treasury,support,pArmy,story}, failure:{...} }
+  const EVENTS = [
+    // (Reusing the same content as v3; balance is done via meta rules below)
+    {
+      id:'oracle',
+      prompt: "Delphi: ask the oracle what to do.",
+      options: [
+        { text:"Lavish gifts and big promises", risk:"Reckless", cost:"high", prob:0.28,
+          note:"Huge morale if it works. Very costly.",
+          success:{ army:+5, treasury:-12, support:+3, pArmy:-1, story:"[Success] We sent gold and vows, and the Pythia spoke of a bright spear. Priests cried the sign aloud. Word ran faster than our messengers. Men trained harder and stood a little taller, believing the gods had nodded yes to your plan." },
+          failure:{ army:+0, treasury:-12, support:-2, pArmy:+1, story:"[Failure] We gave rich gifts, yet the message was smoke. Priests smiled, but people whispered about silver poured into a hole. The ranks kept working, though a doubtful chill settled over the square and spread through the tents." } },
+        { text:"Good offerings and a public vow", risk:"Bold", cost:"med", prob:0.48,
+          note:"Likely morale boost. Costs some.",
+          success:{ army:+3, treasury:-7, support:+3, pArmy:+0, story:"[Success] We brought fair gifts and spoke the vow before all. The omen felt kind, not blazing, yet solid enough to steady hearts. Shields rapped in rhythm on the march back, and the city breathed a little easier as lamps were lit." },
+          failure:{ army:+1, treasury:-7, support:-1, pArmy:+0, story:"[Failure] The signs were mixed and the crowd divided. Some called it cautious wisdom, others called it nothing at all. It helped a little, but not enough to quiet the restless talk in the market." } },
+        { text:"Small team; keep focus on drills", risk:"Balanced", cost:"low", prob:0.68,
+          note:"Steady plan with light cost.",
+          success:{ army:+2, treasury:-3, support:+1, pArmy:+0, story:"[Success] A modest visit brought plain words and no drama. We returned to drill with clear heads, tightening files and smoothing turns. It did not dazzle, but the army felt honest work under its feet and trusted it." },
+          failure:{ army:+1, treasury:-3, support:+0, pArmy:+0, story:"[Failure] The priests spoke in circles and gave us little. We kept training, and the men accepted that not every day brings a sign. It neither harmed nor lifted our cause in any real way." } },
+        { text:"Skip the shrine; move supplies", risk:"Conservative", cost:"low", prob:0.82,
+          note:"Save coin; a few will complain.",
+          success:{ army:+3, treasury:+0, support:-1, pArmy:+0, story:"[Success] Carts rolled and wagons creaked as grain, spearheads, and water skins reached the front. Some priests muttered, but the sight of full stores made the line calmer than any riddle ever could." },
+          failure:{ army:+2, treasury:+0, support:-4, pArmy:+0, story:"[Failure] We ignored the shrine, and a pious group seized the moment. They shouted in the square about faithless leaders, stirring tempers. Work continued, yet your name carried a harsher echo by sunset." } },
+      ]
+    },
+    {
+      id:'drill',
+      prompt:"Drills: how hard do we train today?",
+      options:[
+        { text:"All-day full-kit drills with sprints", risk:"Reckless", cost:"low", prob:0.30,
+          note:"Huge gains or injuries.",
+          success:{ army:+7, treasury:-1, support:-2, pArmy:+0, story:"[Success] From dawn to dusk the line moved like a single creature. Sweat stung, curses flew, and then laughter rolled across the camp. Pride rose higher than pain, and officers quietly admitted they had not seen a day this sharp in years." },
+          failure:{ army:+1, treasury:-1, support:-6, pArmy:+0, story:"[Failure] We pushed too far. Two men were carried from the field and tempers flared at the well. The files will remember the lesson, but the city will also remember the cost you demanded." } },
+        { text:"Long drills and friendly contests", risk:"Bold", cost:"low", prob:0.5,
+          note:"Strong gains with some risk.",
+          success:{ army:+5, treasury:-1, support:+0, pArmy:+0, story:"[Success] Tribes raced, lines locked, and the noise was bright rather than bitter. Winners bragged, losers laughed, and everyone studied the small corrections that make a shield wall breathe instead of break." },
+          failure:{ army:+2, treasury:-1, support:-2, pArmy:+0, story:"[Failure] A joke cut deep, a shove answered a shove, and a nose bled onto the dust. We ended it fast, but a thin vein of annoyance ran through the ranks for the rest of the day." } },
+        { text:"Standard practice at steady pace", risk:"Balanced", cost:"low", prob:0.7,
+          note:"Safe gains, low drama.",
+          success:{ army:+3, treasury:-1, support:+0, pArmy:+0, story:"[Success] March, turn, hold; repeat until the rhythm settles. It was not a story for the poets, but the line felt cleaner by evening and the quartermaster nodded at the sensible use of time and bread." },
+          failure:{ army:+2, treasury:-1, support:+0, pArmy:+0, story:"[Failure] We did the work, yet minds wandered and feet dragged. Even so, habit is a kind teacher; nothing slipped, and tomorrow will begin one notch higher than today." } },
+        { text:"Light work and rest for strength", risk:"Conservative", cost:"low", prob:0.85,
+          note:"Keep energy with small gains.",
+          success:{ army:+1, treasury:+0, support:+1, pArmy:+0, story:"[Success] We stretched, checked straps, and shared quiet advice between veterans and boys. No fireworks, only steadiness. The camp slept better and woke ready for whatever comes next." },
+          failure:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Failure] The easy day slid into idleness. No harm was done, yet no one felt sharper. We can afford a calm day now and then, but not many." } },
+      ]
+    },
+    {
+      id:'scout',
+      prompt:"Scouting: learn more about the enemy.",
+      options:[
+        { text:"Night sneak into the Persian camp", risk:"Reckless", cost:"med", prob:0.26,
+          note:"Great intel or captured scouts.",
+          success:{ army:+0, treasury:-3, support:+0, pArmy:-5, story:"[Success] At moonrise our best slipped past ropes and drowsy sentries, counting fires and marking paths. They returned with a careful map and a stolen signal. Confusion now waits inside the enemy lines, and our chances widened in the dark." },
+          failure:{ army:-2, treasury:-3, support:-2, pArmy:+3, story:"[Failure] A cough in the wrong place, a shout, and torches sprang to life. Two men did not return. The Persians now watch with sharper eyes, and their camp has the tense order that comes before a blow." } },
+        { text:"Send elite runners and riders", risk:"Bold", cost:"high", prob:0.5,
+          note:"Good intel at a price.",
+          success:{ army:+0, treasury:-5, support:+0, pArmy:-2, story:"[Success] The riders traced the dunes while runners slipped along goat paths. They came back with clear notes on cavalry lanes and a count of ships in the cove. The enemy will feel a hand they cannot see." },
+          failure:{ army:+0, treasury:-5, support:-1, pArmy:+1, story:"[Failure] Dust and wind blurred the truth. Reports did not agree, and precious hours slipped away. We learned a little, but the Persians had time to settle their own plans more firmly." } },
+        { text:"Local guides and fishermen", risk:"Balanced", cost:"low", prob:0.7,
+          note:"Cheap intel of mixed quality.",
+          success:{ army:+0, treasury:-1, support:+1, pArmy:-1, story:"[Success] Old men with nets marked a hard beach and a soft track that swallows wheels. The map gained small but useful teeth, and the army liked hearing from people who have lived this coast their whole lives." },
+          failure:{ army:+0, treasury:-1, support:+0, pArmy:+0, story:"[Failure] The stories clashed and the lines on our page stayed uncertain. We will step with extra care and hope the ground forgives a guess or two." } },
+        { text:"Use old charts and save effort", risk:"Conservative", cost:"low", prob:0.9,
+          note:"No spend; may be stale.",
+          success:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Success] The old charts served well enough for broad plans. We kept our energy for drill, trusting that simple paths are harder to spoil." },
+          failure:{ army:+0, treasury:+0, support:-1, pArmy:+1, story:"[Failure] A track once firm was now a shallow pool. Not a disaster, but a warning. The Persians will be quicker to pounce if we wander again." } },
+      ]
+    },
+    {
+      id:'tax',
+      prompt:"Money: how do we fund the army?",
+      options:[
+        { text:"Seize goods from suspected traitors", risk:"Reckless", cost:"high", prob:0.25,
+          note:"Fast cash and fast anger.",
+          success:{ army:+0, treasury:+12, support:-3, pArmy:-1, story:"[Success] Guards opened sealed chests and found coin meant for our enemies. The coffers filled, and the message was cold but clear. Scribes recorded every mark to show this was law, not plunder, and the army ate better that night." },
+          failure:{ army:-1, treasury:+6, support:-8, pArmy:+2, story:"[Failure] A raid struck the wrong door. A respected cousin was handled roughly before being freed. By noon the city was a ring of sharp voices, and somewhere in that noise the Persians found more courage to move." } },
+        { text:"Emergency tax on the rich", risk:"Bold", cost:"med", prob:0.55,
+          note:"Strong funds with backlash.",
+          success:{ army:+0, treasury:+10, support:-3, pArmy:+0, story:"[Success] We named the need and collected with open records. Coin went to smiths and bakers. The wealthy scowled, but the army’s lines were fed and shod, which the common eye understands better than speeches." },
+          failure:{ army:+0, treasury:+7, support:-5, pArmy:+1, story:"[Failure] Lawyers stalled and silver disappeared into clever holes. We raised money, but not enough to hush the angry tongues. The enemy hears the cracks and tests their weight." } },
+        { text:"Loans from temples with a public vow", risk:"Balanced", cost:"med", prob:0.72,
+          note:"Good funds. Debt later.",
+          success:{ army:+0, treasury:+7, support:+1, pArmy:+0, story:"[Success] Priests agreed after a clean vow and a shared cup of wine. People like seeing sacred doors open for soldiers. The quartermasters counted the coins twice, smiled once, and set to work." },
+          failure:{ army:+0, treasury:+6, support:+0, pArmy:+0, story:"[Failure] We carried coin, yet the priests’ eyes measured debts more than blessings. It keeps us moving for now and buys only a quiet day, not a glorious one." } },
+        { text:"Issue promissory spoils; spend later", risk:"Conservative", cost:"low", prob:0.88,
+          note:"Small funds now; safer politics.",
+          success:{ army:+0, treasury:+3, support:+2, pArmy:+0, story:"[Success] Traders accepted notes with a patient shrug. They will want silver when victory comes. For now we bought bread and salt, and the city’s voices softened instead of sharpening into knives." },
+          failure:{ army:+0, treasury:+1, support:+0, pArmy:+0, story:"[Failure] Many laughed and asked for coin, not paper. A few dealt anyway because they trust your name. It helped, but only a little, and everyone knows it." } },
+      ]
+    },
+    {
+      id:'speech',
+      prompt:"Strategy in the Assembly: what do you promise?",
+      options:[
+        { text:"A fast flank charge to break the wings", risk:"Reckless", cost:"low", prob:0.32,
+          note:"Inspires many, alarms others.",
+          success:{ army:+3, treasury:+0, support:-1, pArmy:-2, story:"[Success] You drew lines in the dust and spoke of speed and surprise. Younger men cheered, elders nodded at last, and even your rivals chose silence. The Persians will not enjoy the moment when our wings close like a trap." },
+          failure:{ army:+1, treasury:+0, support:-5, pArmy:+1, story:"[Failure] The plan sounded like thunder to some and like a cliff to others. Rivals shouted you down and left the city split. The enemy loves a divided chorus; they will push sooner if we argue longer." } },
+        { text:"Swift advance with firm reserves", risk:"Bold", cost:"low", prob:0.55,
+          note:"Balanced aggression.",
+          success:{ army:+2, treasury:+0, support:+1, pArmy:-1, story:"[Success] Speed with a backstop felt like wisdom. The vote passed and the officers smiled at each other in the doorway, relieved to have a plan that risks without gambling the city itself." },
+          failure:{ army:+1, treasury:+0, support:-2, pArmy:+0, story:"[Failure] It nearly passed, nearly failed, and left many unsatisfied. The idea is not wrong, but it has no music to carry it through a difficult dawn." } },
+        { text:"Step-by-step plan with clear backups", risk:"Balanced", cost:"low", prob:0.74,
+          note:"Calm clarity wins trust.",
+          success:{ army:+1, treasury:+0, support:+2, pArmy:+0, story:"[Success] You offered a map of moments: if the wind turns, do this; if the cavalry swings wide, do that. It was patient craft rather than thunder, and people trusted it in their bones." },
+          failure:{ army:+1, treasury:+0, support:+0, pArmy:+0, story:"[Failure] The plan was careful, perhaps too careful for a crowd hungry for spark. It hurt no one and changed little, which is sometimes enough and sometimes not." } },
+        { text:"Caution first behind strong lines", risk:"Conservative", cost:"low", prob:0.9,
+          note:"Safer politics; dull edge.",
+          success:{ army:+0, treasury:+0, support:+3, pArmy:+0, story:"[Success] You promised to protect the city before seeking glory. Parents exhaled, traders nodded, and veterans said we can still strike when the right door opens. It steadied the streets for a night." },
+          failure:{ army:+0, treasury:+0, support:+1, pArmy:+0, story:"[Failure] It calmed a few and bored the rest. The army kept drilling and no harm was done. Sometimes the best speech is the quiet one that lets people sleep." } },
+      ]
+    },
+    {
+      id:'plataea',
+      prompt:"Work with the Plataean allies?",
+      options:[
+        { text:"Night drills with secret signals", risk:"Reckless", cost:"med", prob:0.34,
+          note:"Big boost or a clumsy mess.",
+          success:{ army:+2, treasury:-2, support:+0, pArmy:-2, story:"[Success] After moonrise we ran quiet drills, shared signals, and fixed missteps before the echo died. By dawn the two lines moved like matched hands. Anyone hitting our seam will hit stone, not sand." },
+          failure:{ army:+0, treasury:-2, support:-2, pArmy:+2, story:"[Failure] A lantern fell, a sentry coughed, and shadows scrambled where stillness should have been. Rumors spread into both camps, and the Persians will be quicker to test what they think they saw." } },
+        { text:"Shared drills and mixed officers", risk:"Bold", cost:"low", prob:0.58,
+          note:"Good bond at low cost.",
+          success:{ army:+2, treasury:-1, support:+1, pArmy:-1, story:"[Success] Files paired up, captains swapped whistles, and by afternoon the gap between our cities felt more like a seam than a crack. It was not dramatic, only deeply useful." },
+          failure:{ army:+1, treasury:-1, support:+0, pArmy:+0, story:"[Failure] Pride argued with prudence and the day ended better than it began, though not by much. Still, even small trust can carry a heavy shield." } },
+        { text:"Simple signals; meet on the day", risk:"Balanced", cost:"low", prob:0.76,
+          note:"Okay bond with no fuss.",
+          success:{ army:+1, treasury:+0, support:+0, pArmy:+0, story:"[Success] Flags and drums will do. It is not beautiful, but it is clear, and clarity often lives longer than elegance once dust and fear arrive." },
+          failure:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Failure] We left some questions for the morning. It may be fine, or it may be the reason a runner sprints too late. Time will decide." } },
+        { text:"Keep forces separate and simple", risk:"Conservative", cost:"low", prob:0.9,
+          note:"No mix, no chaos.",
+          success:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Success] Each line trained its own way, which pleased traditionalists. It will not surprise the Persians, but it will not trip our own feet either." },
+          failure:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Failure] We saved time and avoided arguments, and also avoided most of the gains we might have had. The day folded itself away without leaving a mark." } },
+      ]
+    },
+    {
+      id:'fortify',
+      prompt:"Make defenses or save energy?",
+      options:[
+        { text:"Hidden pits and fire traps", risk:"Reckless", cost:"med", prob:0.3,
+          note:"Devastating if it works.",
+          success:{ army:+4, treasury:-4, support:+0, pArmy:-3, story:"[Success] Engineers dug narrow pits and placed jars of oil where feet must fall. A night test sent a ripple of alarm through our own ranks, which is the best proof of what it will do to theirs." },
+          failure:{ army:+1, treasury:-4, support:-2, pArmy:+1, story:"[Failure] Rain soaked fuses and filled pits with gray soup. Villagers complained of missing fence rails. We earned blisters and a little embarrassment, which the enemy will gladly convert into courage." } },
+        { text:"Build earthworks and walls", risk:"Bold", cost:"med", prob:0.56,
+          note:"Solid cover, solid cost.",
+          success:{ army:+3, treasury:-3, support:+0, pArmy:-1, story:"[Success] Lines of dirt grew into real walls. Sentries set their feet a little wider and looked farther. It is not glory, but it is safety, and safety is what allows glory to happen later." },
+          failure:{ army:+2, treasury:-3, support:-1, pArmy:+0, story:"[Failure] We ran short on hands and left gaps that everyone can see. The wall helps, but not as much as the backache suggests it should." } },
+        { text:"Small trenches; keep troops fresh", risk:"Balanced", cost:"low", prob:0.76,
+          note:"Some cover without exhaustion.",
+          success:{ army:+1, treasury:-1, support:+0, pArmy:+0, story:"[Success] We cut shallow lines where they matter and spared the rest. It was quick, clean, and good enough to make officers breathe easier as the sky turned red." },
+          failure:{ army:+1, treasury:-1, support:+0, pArmy:+0, story:"[Failure] The spades kissed the soil and not much more. A captain wished for one more hour we could not give. The day was serviceable rather than strong." } },
+        { text:"Skip new works; train instead", risk:"Conservative", cost:"low", prob:0.92,
+          note:"No cost; rely on movement.",
+          success:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Success] The drill yard kept its beat. If we move first and true, we will not need walls. It is a pure gamble, and sometimes purity is strength; sometimes it is a mistake." },
+          failure:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Failure] Nothing changed, which can be a plan and can also be a hope disguised as a plan. We will find out which on the field." } },
+      ]
+    },
+    {
+      id:'skirmishers',
+      prompt:"Do we hire or train skirmishers?",
+      options:[
+        { text:"Hire famous Cretan archers", risk:"Reckless", cost:"high", prob:0.33,
+          note:"Very strong, very costly.",
+          success:{ army:+5, treasury:-10, support:+1, pArmy:-2, story:"[Success] The Cretans arrived with quiet eyes and deadly hands. They taught our boys to breathe, to loose, and then to vanish sideways. In trials their arrows fell like a quiet rain that ruins another man’s courage." },
+          failure:{ army:+2, treasury:-10, support:+0, pArmy:+1, story:"[Failure] Half the band left for richer pay at the harbor. The rest work well enough, but the insult hangs in the air. The Persians will not fear a smaller shadow as much as they might have." } },
+        { text:"Hire seasoned mercenaries", risk:"Bold", cost:"high", prob:0.56,
+          note:"Costly but reliable.",
+          success:{ army:+4, treasury:-8, support:+1, pArmy:-1, story:"[Success] The new band knew how to wrap a phalanx without tangling it. Their captain spoke few words and all of them mattered. With them, our edges look less fragile and our center less alone." },
+          failure:{ army:+2, treasury:-8, support:+0, pArmy:+0, story:"[Failure] They were decent and punctual, which is faint praise in bad weather. We paid in full and received only half a miracle. It will have to do." } },
+        { text:"Train local hunters fast", risk:"Balanced", cost:"low", prob:0.74,
+          note:"Cheap, mixed skill.",
+          success:{ army:+2, treasury:-3, support:+2, pArmy:+0, story:"[Success] Shepherds and fishermen learned signals quickly. Their slings sang a new rhythm, and the hoplites smiled to hear it. It felt like something grown from our own soil rather than rented for a season." },
+          failure:{ army:+1, treasury:-3, support:+1, pArmy:+0, story:"[Failure] The boys cheered when they hit and laughed when they missed. They will help, though their aim is young. Time would fix it; time is what we do not have." } },
+        { text:"Stay with hoplites only", risk:"Conservative", cost:"low", prob:0.9,
+          note:"Save coin; fewer tools.",
+          success:{ army:+0, treasury:+0, support:+1, pArmy:+0, story:"[Success] We kept the wall simple, and the old men nodded. It looks like a story we have told before, and sometimes stories win because they are believed." },
+          failure:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Failure] Nothing new to praise and nothing new to repair. It may be enough; the field will speak more honestly than we can." } },
+      ]
+    },
+    {
+      id:'traitors',
+      prompt:"Rumors of traitors. What now?",
+      options:[
+        { text:"Night raids to seize leaders", risk:"Reckless", cost:"med", prob:0.29,
+          note:"Stop plots or spark riots.",
+          success:{ army:+0, treasury:-1, support:-2, pArmy:-3, story:"[Success] Papers named the signals and the paymasters. At dawn the harbor was strangely quiet. We walked the edge between safety and fear and, for once, kept our balance." },
+          failure:{ army:-1, treasury:-1, support:-6, pArmy:+3, story:"[Failure] A door broke, a child screamed, and the wrong man wore ropes for an hour. By midday the story had a dozen versions. All of them made the Persians bolder." } },
+        { text:"Public arrests with clear proof", risk:"Bold", cost:"low", prob:0.54,
+          note:"Dramatic and deterring.",
+          success:{ army:+0, treasury:-1, support:+1, pArmy:-1, story:"[Success] We stood in the Assembly and read the names aloud. The room went cold, then hot, and the guards led people away. The city slept a little easier, and the enemy lost a little nerve." },
+          failure:{ army:+0, treasury:-1, support:-2, pArmy:+1, story:"[Failure] The proof was thin where it needed to be thick. We angered almost everyone a little, which is the same as pleasing no one at all." } },
+        { text:"Quiet watch and informants", risk:"Balanced", cost:"low", prob:0.76,
+          note:"Slow, safer.",
+          success:{ army:+0, treasury:-1, support:+0, pArmy:-1, story:"[Success] We drew a map of worry and placed eyes on its corners. No torches flared, no doors crashed, yet the net tightened in ways the enemy will learn about too late." },
+          failure:{ army:+0, treasury:-1, support:+0, pArmy:+0, story:"[Failure] We watched and learned little. Perhaps that is good news. Perhaps it is a quiet mistake. It bought us a day without a scandal, which has value of its own." } },
+        { text:"Ignore rumors; preach unity", risk:"Conservative", cost:"low", prob:0.92,
+          note:"Avoid scandal; risk leaks.",
+          success:{ army:+0, treasury:+0, support:+1, pArmy:+0, story:"[Success] You asked the city to hold together and, to everyone’s surprise, many did. People are tired of fear. For one night the harbor felt like any other harbor, which is to say almost safe." },
+          failure:{ army:-1, treasury:+0, support:+0, pArmy:+2, story:"[Failure] A storehouse burned near the docks before dawn. No one saw the hand that lit it. The enemy saw the smoke and measured our caution as weakness." } },
+      ]
+    },
+    {
+      id:'weather',
+      prompt:"Use the wind and dust, or keep it simple?",
+      options:[
+        { text:"Time a full charge with the wind", risk:"Reckless", cost:"low", prob:0.31,
+          note:"Big edge if timed well.",
+          success:{ army:+0, treasury:+0, support:+0, pArmy:-2, story:"[Success] We drilled with pennants and learned to listen to the gusts. When the banners snapped right, our steps felt hidden and strong. If the same wind greets us on the field, the enemy will meet a wall they cannot quite see." },
+          failure:{ army:+0, treasury:+0, support:-1, pArmy:+1, story:"[Failure] We tried to ride the wind, but it turned cruel. A test charge stumbled, men coughed, and faith in the trick thinned to a thread. The Persians, hearing the noise, will be quicker to surge." } },
+        { text:"Use skirmishers to raise cover", risk:"Bold", cost:"low", prob:0.57,
+          note:"Helpful moving screen.",
+          success:{ army:+1, treasury:+0, support:+0, pArmy:-1, story:"[Success] Light troops learned to kick a gray curtain that bends toward the enemy. The phalanx followed in that pale cloud, which felt like carrying a small piece of night on our shoulders." },
+          failure:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Failure] The dust would not hold where we needed it. We still learned cleaner arcs and signals, which may matter when courage begins to fray." } },
+        { text:"Keep plan simple; watch flags", risk:"Balanced", cost:"low", prob:0.78,
+          note:"Steady and clear.",
+          success:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Success] We told officers to watch flags and strike only when the moment rings true. It was a plain order and, like most plain things, it is likely to survive first contact." },
+          failure:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Failure] Nothing much changed, which is sometimes a victory against confusion. The men appreciated the quiet." } },
+        { text:"Ignore weather tricks", risk:"Conservative", cost:"low", prob:0.92,
+          note:"Fewer moving parts.",
+          success:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Success] We refused cleverness and doubled down on practice. If the wind helps us later, it will be a gift. If it hurts us, we will not have tied our hopes to it." },
+          failure:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Failure] The day passed without theater. Sometimes quiet is the sharpest blade we have." } },
+      ]
+    },
+    {
+      id:'festival',
+      prompt:"A festival is near. What do we do?",
+      options:[
+        { text:"Turn it into a war rally", risk:"Reckless", cost:"med", prob:0.36,
+          note:"Big lift or a backlash.",
+          success:{ army:+2, treasury:-2, support:+5, pArmy:-1, story:"[Success] Torches lit the square and oaths rolled like thunder between the walls. The morning brought yawns, yes, but also a steadier beat under the feet. For a day the city felt like one family facing the same door." },
+          failure:{ army:+1, treasury:-2, support:+0, pArmy:+1, story:"[Failure] We tried to turn joy into purpose and split the mood down the seam. Some cheered, others stared, and the moment passed without moving the stone very far." } },
+        { text:"Let the festival happen", risk:"Bold", cost:"low", prob:0.6,
+          note:"Morale boost; light cost.",
+          success:{ army:+0, treasury:-1, support:+4, pArmy:+0, story:"[Success] People feasted and sang, and the city seemed to remember why it loves itself. Drills were slower at dawn, but smiles lasted longer than yawns, which is its own kind of strength." },
+          failure:{ army:-1, treasury:-1, support:+2, pArmy:+0, story:"[Failure] The party stretched too long, and the morning grew heavy. Even so, kindness filled the streets, and kindness keeps a shield steady when fear tries to shake it loose." } },
+        { text:"Short rites, then back to work", risk:"Balanced", cost:"low", prob:0.78,
+          note:"Fair compromise.",
+          success:{ army:+2, treasury:+0, support:-1, pArmy:+0, story:"[Success] A small offering burned, words were spoken, and then the drills resumed. It left a clean taste in the mouth—duty without cruelty, faith without waste." },
+          failure:{ army:+1, treasury:+1, support:-3, pArmy:+0, story:"[Failure] A few priests spoke against the short rites and found ready ears. It was not a riot, only an ache, but aches become limps if we are careless." } },
+        { text:"Cancel the festival", risk:"Conservative", cost:"low", prob:0.9,
+          note:"Max focus; big grumbling.",
+          success:{ army:+2, treasury:+1, support:-5, pArmy:+0, story:"[Success] Streets went dim early and the army kept perfect time. People did not bless your name for it, but the line straightened in ways that speeches rarely achieve." },
+          failure:{ army:+1, treasury:+1, support:-6, pArmy:+0, story:"[Failure] A scuffle in the market turned a firm order into a sour memory. The files trained well, but a layer of resentment settled like dust on everything." } },
+      ]
+    },
+    {
+      id:'smiths',
+      prompt:"Refit shields and blades?",
+      options:[
+        { text:"Full refit with the best work", risk:"Reckless", cost:"high", prob:0.35,
+          note:"Top gear and huge cost.",
+          success:{ army:+6, treasury:-12, support:+1, pArmy:+0, story:"[Success] Shields shone and edges bit cleanly into test posts. When the files formed, the wall looked like sunrise. It was expensive glory, but it was glory you could touch with your hand." },
+          failure:{ army:+3, treasury:-12, support:-1, pArmy:+0, story:"[Failure] Supplies ran thin and half the work stayed half done. We spent heavily for a result that looks strong only from a distance, and men notice when shine hides cracks." } },
+        { text:"Refit the front ranks first", risk:"Bold", cost:"med", prob:0.6,
+          note:"Strong boost at fair cost.",
+          success:{ army:+4, treasury:-6, support:+1, pArmy:+0, story:"[Success] The first three files gleamed, and the rest said, 'Good—lead us well.' The place that meets the first blow will meet it with better teeth." },
+          failure:{ army:+2, treasury:-6, support:+0, pArmy:+0, story:"[Failure] The work was decent, not divine. Straps pinched and a few edges were rough. Still, the front looks braver than it did yesterday, which matters." } },
+        { text:"Quick patch and sharpening", risk:"Balanced", cost:"low", prob:0.78,
+          note:"Cheap and enough.",
+          success:{ army:+2, treasury:-3, support:+0, pArmy:+0, story:"[Success] Rust was scraped, leather fixed, and points cleaned. The beauty was absent; the function was present; the quartermaster finally smiled." },
+          failure:{ army:+1, treasury:-3, support:+0, pArmy:+0, story:"[Failure] We did what time allowed. Some blades still bite poorly, and everyone knows it. The hope is that skill will carry what iron cannot." } },
+        { text:"No refit; train instead", risk:"Conservative", cost:"low", prob:0.92,
+          note:"Save money; trust drill.",
+          success:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Success] Nothing new in the racks, but the feet on the field learned to move as if tied by a single string. If gear fails, hands may still succeed." },
+          failure:{ army:+0, treasury:+0, support:+0, pArmy:+0, story:"[Failure] We held still and called it prudence. It may be, or it may be a way to wake up surprised. The field will decide for us soon." } },
+      ]
+    }
+  ];
+
+  // ---------- DOM ----------
+  const $round = document.getElementById('round');
+  const $prompt = document.getElementById('prompt');
+  const $choices = document.getElementById('choices');
+  const $log = document.getElementById('log');
+  const bars = {
+    armyBar: document.getElementById('armyBar'),
+    persianBar: document.getElementById('persianBar'),
+    treasuryBar: document.getElementById('treasuryBar'),
+    supportBar: document.getElementById('supportBar'),
+  };
+  const vals = {
+    armyVal: document.getElementById('armyVal'),
+    persianVal: document.getElementById('persianVal'),
+    treasuryVal: document.getElementById('treasuryVal'),
+    supportVal: document.getElementById('supportVal'),
+  };
+  const $endingPanel = document.getElementById('endingPanel');
+  const $endingContent = document.getElementById('endingContent');
+  const $restartBtn = document.getElementById('restartBtn');
+  const $playAgainBtn = document.getElementById('playAgainBtn');
+  const $undoBtn = document.getElementById('undoBtn');
+  const $showLogLink = document.getElementById('showLogLink');
+  const $advisor = document.getElementById('advisor');
+  const $advisorMsg = document.getElementById('advisorMsg');
+  const $advisorClose = document.getElementById('advisorClose');
+
+  $advisorClose.addEventListener('click', ()=> $advisor.classList.remove('show'));
+
+  // ---------- Game Flow ----------
+  function init(){
+    state = {...INITIAL};
+    history = []; // stack of { event, optIndex, prevState }
+    undoUsed = false;
+    momentum = 0;
+    consStreak = 0;
+    deck = shuffle([...EVENTS]).slice(0, state.maxRounds);
+    $endingPanel.style.display = 'none';
+    $showLogLink.onclick = (e)=>{ e.preventDefault(); document.querySelector('.grid').scrollIntoView({behavior:'smooth'}); };
+    renderStats();
+    renderRound();
+  }
+
+  function renderStats(){
+    vals.armyVal.textContent = state.army;
+    vals.persianVal.textContent = state.persian;
+    vals.treasuryVal.textContent = state.treasury;
+    vals.supportVal.textContent = state.support;
+    bars.armyBar.style.width = state.army+'%';
+    bars.persianBar.style.width = state.persian+'%';
+    bars.treasuryBar.style.width = state.treasury+'%';
+    bars.supportBar.style.width = state.support+'%';
+  }
+
+  function renderRound(){
+    $round.textContent = state.round;
+    if(state.round > state.maxRounds){
+      conclude('final');
+      return;
+    }
+    const ev = deck[state.round-1];
+    $prompt.textContent = `Day ${state.round}: ${ev.prompt}`;
+    $choices.innerHTML = '';
+    ev.options.forEach((opt, idx)=>{
+      const disabled = (state.treasury < 30 && opt.risk === 'Reckless' && opt.cost === 'high');
+      const probPct = pct(opt.prob);
+      const btn = document.createElement('button');
+      btn.className = 'choice risk-'+opt.risk;
+      btn.disabled = disabled;
+      btn.title = disabled ? 'Treasury too low for this costly reckless move.' : '';
+      btn.innerHTML = `
+        <div><strong>${opt.text}</strong> <span class="riskpill ${opt.risk}">${opt.risk} · ${probPct}%</span></div>
+        <div class="note">${opt.note}</div>
+        <div class="riskrow">
+          <div class="probbar"><div class="probfill" style="width:${probPct}%"></div></div>
+          <div class="riskpill ${opt.risk}">${probPct}%</div>
+        </div>
+      `;
+      if(!disabled){
+        btn.addEventListener('click',()=>applyChoice(ev, idx));
+      }
+      $choices.appendChild(btn);
+    });
+  }
+
+  function applyChoice(ev, idx){
+    const prev = {...state};
+    const opt = ev.options[idx];
+    const roll = Math.random();
+    const success = roll < opt.prob;
+    const eff = success ? opt.success : opt.failure;
+
+    // Apply immediate effects
+    state.army = clamp(state.army + (eff.army||0));
+    state.treasury = clamp(state.treasury + (eff.treasury||0));
+    state.support = clamp(state.support + (eff.support||0));
+    state.persian = clamp(state.persian + (eff.pArmy||0));
+
+    // Momentum & streak logic (incentivize risk)
+    if (opt.risk === 'Conservative'){
+      consStreak += 1;
+      momentum -= 2;               // being cautious cools momentum
+      state.persian = clamp(state.persian + 1); // enemy seizes initiative
+      if (consStreak >= 2){
+        state.support = clamp(state.support - 1); // the city tires of hesitation
+      }
+    } else if (opt.risk === 'Balanced'){
+      consStreak = 0;
+      momentum += 1;
+    } else if (opt.risk === 'Bold'){
+      consStreak = 0;
+      momentum += success ? 3 : 1;  // even failed bold attempts move things a bit
+    } else if (opt.risk === 'Reckless'){
+      consStreak = 0;
+      momentum += success ? 6 : -2; // big swing
+    }
+
+    // Baseline Persian pressure each round; momentum can offset it
+    const creep = 2 - Math.min(2, Math.floor(Math.max(0,momentum)/4)); // 0..2
+    state.persian = clamp(state.persian + creep);
+
+    // Advisor popup
+    showAdvisor(eff.story);
+
+    // Log entry
+    const deltas = [`Army ${fmtDelta(eff.army||0)}`, `Persians ${fmtDelta((eff.pArmy||0)+creep + (opt.risk==='Conservative'?1:0))}`, `Treasury ${fmtDelta(eff.treasury||0)}`, `Support ${fmtDelta((eff.support||0) - (opt.risk==='Conservative'&&consStreak>=2?1:0))}`, `Momentum ${fmtDelta((opt.risk==='Conservative'?-2:opt.risk==='Balanced'?+1:opt.risk==='Bold'?(success?+3:+1):(success?+6:-2)))}`]
+      .filter(s=>!s.endsWith('±0'));
+    const entry = document.createElement('div');
+    entry.className = 'entry';
+    entry.innerHTML = `<strong>Day ${state.round}:</strong> ${ev.prompt}<br>→ <em>${opt.text}</em> <span class="pill">${success?'Success':'Failure'}</span><br><span class="delta">${deltas.join('  ·  ') || 'No change'}</span>`;
+    $log.prepend(entry);
+
+    history.push({event:ev, optIndex:idx, prevState:prev});
+    state.round += 1;
+    renderStats();
+
+    // Early attack check
+    if(state.persian >= EARLY_ATTACK_THRESHOLD){
+      conclude('early');
+      return;
+    }
+
+    renderRound();
+  }
+
+  function showAdvisor(text){
+    document.getElementById('advisorMsg').textContent = text;
+    document.getElementById('advisor').classList.add('show');
+    clearTimeout(showAdvisor._t);
+    showAdvisor._t = setTimeout(()=> document.getElementById('advisor').classList.remove('show'), 7000);
+  }
+
+  function fmtDelta(n){
+    if(!n) return '±0';
+    return (n>0?'+':'')+n;
+  }
+
+  function conclude(mode){
+    // Hide choices, show ending
+    $prompt.textContent = mode==='early' ? "The Persians strike before you are ready…" : "The hour of battle arrives on the plain of Marathon…";
+    $choices.innerHTML = '';
+    renderStats();
+
+    const result = resolveBattle(state, mode);
+    $endingContent.innerHTML = result.html;
+    $endingPanel.style.display = 'block';
+    document.getElementById('endingPanel').scrollIntoView({behavior:'smooth'});
+  }
+
+  function resolveBattle(s, mode){
+    // Now momentum matters a lot in the final battle
+    const luck = randi(11)-5; // -5..+5
+    // preparation score: own army plus momentum factor minus Persian strength
+    const battleScore = Math.round(s.army + 0.5*momentum - s.persian + luck);
+    const homeFront = Math.round(0.6*s.support + 0.4*s.treasury);
+
+    // Civic collapse before battle
+    if (s.support <= 0 || (s.treasury <= 0 && s.support <= 5)) {
+      return { html: `<div class="ending-title ending-bad">Lynched by a Mob</div>The Assembly turns on you. Before the march, an angry crowd ends your command.` };
+    }
+
+    // Early strike harsher thresholds
+    if (mode==='early') {
+      if (battleScore >= 10) {
+        return { html: `<div class="ending-title ending-good">Ambush Turned</div>The Persians lunge too soon. Your files close ranks, the front holds, and a calm counterstroke cuts them loose from their footing. They recoil to the ships while Athens roars in late relief.` };
+      } else if (battleScore >= -10) {
+        return { html: `<div class="ending-title ending-bad">Dawn Clash, Bloody Stalemate</div>The enemy slams the line at first light. You trade ground for breath and hold until dusk. They disengage, but the price is heavy; the city demands answers, not reasons.` };
+      } else {
+        return { html: `<div class="ending-title ending-bad">Overrun Before the Hour</div>They come in dust and iron while orders are still forming. The line buckles and breaks. Runners scatter toward the city with a single word on their lips: 'Too soon.'` };
+      }
+    }
+
+    // Final battle
+    if (battleScore >= 25) {
+      if (s.support < 20) {
+        return { html: `<div class="ending-title ending-good">Victory… and Exile</div>Your pressure collapses their line and the beach becomes a snarl of fleeing ships. Yet rivals poison the Assembly; you are sent away with laurel and bitterness.` };
+      }
+      return { html: `<div class="ending-title ending-good">Glorious Victory</div>Your shield wall advances like a tide. The Persian center thins, wings curl, and by sunset the sea is their only road. Athens shouts your name and the story begins its long life.` };
+    } else if (battleScore >= 8) {
+      if (homeFront < 40) {
+        return { html: `<div class="ending-title ending-good">Costly Victory, Bitter Politics</div>The ground is ours, but losses and debts gnaw. The Demos wants triumph without a bill; your enemies ensure you pay it alone.` };
+      } else {
+        return { html: `<div class="ending-title ending-good">Hard-Fought Victory</div>We hold the field and count the fallen. The enemy slips to their ships under stones and arrows. Athens breathes and, for a while, believes.` };
+      }
+    } else if (battleScore >= -5) {
+      return { html: `<div class="ending-title ending-bad">Bloody Stalemate, Civic Fury</div>Neither side breaks before nightfall. By morning the enemy sails. The city decides that someone must be blamed, and your name is the nearest handle.` };
+    } else {
+      const deathRoll = randi(100);
+      if (deathRoll < 60) {
+        return { html: `<div class="ending-title ending-bad">Death in Battle</div>You fall rallying the center as arrows patter like rain on shields. The plain of Marathon keeps your last breath, and your plan becomes a warning told in low voices.` };
+      } else {
+        return { html: `<div class="ending-title ending-bad">Defeat and Dishonor</div>The line fails and the city tears itself along old seams. Before dawn a mob finds you at the rocks and finishes the story the sea has already begun.` };
+      }
+    }
+  }
+
+  // ---------- Controls ----------
+  $restartBtn.addEventListener('click', init);
+  $playAgainBtn && $playAgainBtn.addEventListener('click', init);
+  $undoBtn.addEventListener('click', ()=>{
+    if (undoUsed || history.length === 0) {
+      $undoBtn.disabled = true;
+      return;
+    }
+    const last = history.pop();
+    state = {...last.prevState};
+    undoUsed = true;
+    $undoBtn.disabled = true;
+    renderStats();
+    renderRound();
+    const note = document.createElement('div');
+    note.className = 'entry';
+    note.innerHTML = `<em>Undo used:</em> Rewound Day ${state.round}. Choose again wisely.`;
+    $log.prepend(note);
+  });
+
+  // ---------- Boot ----------
+  init();
+})();
+</script>
+</body>
+</html>
